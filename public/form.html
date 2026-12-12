@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Форма записи — Электронный журнал</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+  <div id="navbar-container"></div>
+
+  <div class="container pb-5">
+    <div class="row justify-content-center">
+      <div class="col-lg-7">
+        <div class="mb-3">
+          <a href="/journal.html" class="btn btn-outline-secondary btn-sm">&larr; Назад к журналу</a>
+        </div>
+
+        <div class="card shadow-sm border-0">
+          <div class="card-header bg-white py-3">
+            <h4 class="mb-0" id="form-title">Новая запись в журнал</h4>
+          </div>
+          <div class="card-body p-4">
+            <div id="error-box" class="alert alert-danger d-none"></div>
+
+            <form id="record-form" novalidate>
+              <div class="mb-3">
+                <label class="form-label">Студент *</label>
+                <select id="student_id" class="form-select" required>
+                  <option value="">Выберите студента...</option>
+                </select>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label">Дисциплина *</label>
+                <select id="subject_id" class="form-select" required>
+                  <option value="">Выберите дисциплину...</option>
+                </select>
+              </div>
+
+              <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                  <label class="form-label">Дата занятия *</label>
+                  <input type="date" id="lesson_date" class="form-control" required>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">Посещаемость *</label>
+                  <select id="attendance" class="form-select" required>
+                    <option value="present">Присутствовал</option>
+                    <option value="absent">Отсутствовал</option>
+                    <option value="late">Опоздал</option>
+                  </select>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">Оценка (0–100)</label>
+                  <input type="number" id="grade" class="form-control" min="0" max="100" placeholder="Необязательно">
+                </div>
+              </div>
+
+              <div class="mb-4">
+                <label class="form-label">Комментарий преподавателя</label>
+                <input type="text" id="comment" class="form-control" maxlength="255" placeholder="Например: Защита лабораторной работы">
+              </div>
+
+              <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary" id="submit-btn">Сохранить запись</button>
+                <a href="/journal.html" class="btn btn-outline-secondary">Отмена</a>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/app.js"></script>
+  <script>
+    const currentUser = requireAuth();
+    const recordId = new URLSearchParams(window.location.search).get('id');
+
+    if (currentUser) {
+      if (currentUser.role !== 'admin') {
+        window.location.href = '/journal.html';
+      } else {
+        renderNavbar('form');
+        initForm();
+      }
+    }
+
+    function showError(msg) {
+      const box = document.getElementById('error-box');
+      box.textContent = msg;
+      box.classList.remove('d-none');
+    }
+
+    async function initForm() {
+      try {
+        const [students, subjects] = await Promise.all([
+          apiFetch('/api/students'),
+          apiFetch('/api/subjects')
+        ]);
+
+        const stSelect = document.getElementById('student_id');
+        students.forEach(s => {
+          stSelect.innerHTML += `<option value="${s.id}">${escapeHtml(s.full_name)} (${escapeHtml(s.group_name)})</option>`;
+        });
+
+        const subSelect = document.getElementById('subject_id');
+        subjects.forEach(s => {
+          subSelect.innerHTML += `<option value="${s.id}">${escapeHtml(s.title)}</option>`;
+        });
+
+        if (recordId) {
+          document.getElementById('form-title').textContent = `Редактирование записи #${recordId}`;
+          document.getElementById('submit-btn').textContent = 'Обновить запись';
+          const rec = await apiFetch(`/api/journal/${recordId}`);
+          stSelect.value = rec.student_id;
+          subSelect.value = rec.subject_id;
+          document.getElementById('lesson_date').value = rec.lesson_date;
+          document.getElementById('attendance').value = rec.attendance;
+          document.getElementById('grade').value = rec.grade !== null ? rec.grade : '';
+          document.getElementById('comment').value = rec.comment || '';
+        } else {
+          document.getElementById('lesson_date').value = new Date().toISOString().split('T')[0];
+        }
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    document.getElementById('record-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      document.getElementById('error-box').classList.add('d-none');
+
+      const student_id = Number(document.getElementById('student_id').value);
+      const subject_id = Number(document.getElementById('subject_id').value);
+      const lesson_date = document.getElementById('lesson_date').value;
+      const attendance = document.getElementById('attendance').value;
+      const gradeRaw = document.getElementById('grade').value.trim();
+      const comment = document.getElementById('comment').value.trim();
+
+      if (!student_id || !subject_id || !lesson_date) {
+        return showError('Заполните обязательные поля: студент, дисциплина и дата');
+      }
+
+      if (gradeRaw !== '') {
+        const g = Number(gradeRaw);
+        if (!Number.isInteger(g) || g < 0 || g > 100) {
+          return showError('Оценка должна быть целым числом от 0 до 100');
+        }
+      }
+
+      const payload = {
+        student_id,
+        subject_id,
+        lesson_date,
+        attendance,
+        grade: gradeRaw === '' ? null : Number(gradeRaw),
+        comment
+      };
+
+      try {
+        if (recordId) {
+          await apiFetch(`/api/journal/${recordId}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+          });
+        } else {
+          await apiFetch('/api/journal', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+          });
+        }
+        window.location.href = '/journal.html';
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+  </script>
+</body>
+</html>
