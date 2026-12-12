@@ -29,3 +29,8 @@
 - `DELETE /api/journal/:id` — удаление записи, только `admin` (`200`, `404`)
 - `GET /api/students/:id` — карточка студента со статистикой (`200`, `404`)
 ## Скриншоты 
+<img width="1860" height="1038" alt="3" src="https://github.com/user-attachments/assets/77ba6c40-32d2-4c69-bef3-59ef1e8392b2" />
+<img width="1846" height="1047" alt="2" src="https://github.com/user-attachments/assets/7fd06046-80fd-4c75-acc0-734435dc6af8" />
+<img width="1842" height="1001" alt="1" src="https://github.com/user-attachments/assets/fdef5765-c760-417d-8596-990ffc0f5d4c" />
+<img width="1841" height="1032" alt="5" src="https://github.com/user-attachments/assets/d5da1702-6c6b-4cc0-b29d-94b5b8024a71" />
+<img width="1860" height="1031" alt="4" src="https://github.com/user-attachments/assets/2044a8ba-6fdc-4415-8ebd-6e2f51be9665" />
